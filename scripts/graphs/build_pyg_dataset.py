@@ -37,7 +37,12 @@ def main() -> None:
             status(f"{phase}: checked {checked:,}{target} rows, kept {kept:,} graphs")
 
     output = build_all(
-        args.language, config, args.splits, args.limit, args.out, args.overwrite,
+        args.language,
+        config,
+        args.splits,
+        args.limit,
+        args.out,
+        args.overwrite,
         status=None if args.quiet else status,
         progress=None if args.quiet else progress,
     )

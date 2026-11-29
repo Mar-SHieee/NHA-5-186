@@ -23,7 +23,8 @@ def wanted_nodes(root, splits, cached, shard_index, shard_count):
         print(f"{split}: indexing node hashes from {len(dataset):,} PyG graphs", flush=True)
         for graph in dataset:
             missing = {
-                key for key in graph.node_text_hash.tolist()
+                key
+                for key in graph.node_text_hash.tolist()
                 if key % shard_count == shard_index and key not in ignored
             }
             if missing:
@@ -77,16 +78,16 @@ def embed(args):
 
     cache = (
         torch.load(args.cache, map_location="cpu", weights_only=True)
-        if args.cache.is_file() else {}
+        if args.cache.is_file()
+        else {}
     )
     print(f"Loaded {len(cache):,} cached vectors", flush=True)
-    if args.shard_count > 1 and any(
-        key % args.shard_count != args.shard_index for key in cache
-    ):
+    if args.shard_count > 1 and any(key % args.shard_count != args.shard_index for key in cache):
         raise ValueError("Existing cache contains another shard's vectors. Use a separate path.")
     wanted = (
         wanted_nodes(args.pyg_root, args.splits, cache, args.shard_index, args.shard_count)
-        if args.pyg_root else None
+        if args.pyg_root
+        else None
     )
     print(f"Finding missing node texts in {args.graphs}", flush=True)
     entries = collect_texts(args.graphs, wanted, cache) if wanted != {} else []
@@ -106,10 +107,13 @@ def embed(args):
     print(f"Embedding on {embedder.device} with batches of {args.batch_size}", flush=True)
     start = last_update = last_save = monotonic()
     for offset in range(0, total, args.batch_size):
-        batch = entries[offset:offset + args.batch_size]
+        batch = entries[offset : offset + args.batch_size]
         tokens = embedder.tokenizer(
-            [text for _, text in batch], padding=True, truncation=True,
-            max_length=512, return_tensors="pt",
+            [text for _, text in batch],
+            padding=True,
+            truncation=True,
+            max_length=512,
+            return_tensors="pt",
         ).to(embedder.device)
         with torch.inference_mode():
             states = embedder.model(**tokens).last_hidden_state
@@ -120,9 +124,11 @@ def embed(args):
         done = offset + len(batch)
         if now - last_update >= 5 or done == total:
             rate = done / max(now - start, 0.001)
-            print(f"Embedded {done:,}/{total:,} ({done / total:.1%}), "
-                  f"{rate:,.0f} texts/s, ETA {(total - done) / rate / 60:.1f} min",
-                  flush=True)
+            print(
+                f"Embedded {done:,}/{total:,} ({done / total:.1%}), "
+                f"{rate:,.0f} texts/s, ETA {(total - done) / rate / 60:.1f} min",
+                flush=True,
+            )
             last_update = now
         if now - last_save >= args.save_every_seconds or done == total:
             save_cache(cache, args.cache)

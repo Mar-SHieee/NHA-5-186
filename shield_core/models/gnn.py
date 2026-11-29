@@ -26,8 +26,17 @@ class SemanticGraphDetector(nn.Module):
     """Combine frozen node text with directed, relation-aware graph attention."""
 
     def __init__(
-        self, features, relations, num_cwes, hidden=128, *,
-        num_layers=3, heads=4, dropout=0.15, attention_dropout=0.1, readout_dropout=0.2,
+        self,
+        features,
+        relations,
+        num_cwes,
+        hidden=128,
+        *,
+        num_layers=3,
+        heads=4,
+        dropout=0.15,
+        attention_dropout=0.1,
+        readout_dropout=0.2,
     ):
         super().__init__()
         from torch_geometric.nn import TransformerConv
@@ -36,16 +45,26 @@ class SemanticGraphDetector(nn.Module):
         self.project = nn.Linear(features, hidden)
         self.edge_embedding = nn.Embedding(2 * relations, 32)
         self.layers = nn.ModuleList(
-            TransformerConv(hidden, hidden // heads, heads=heads, edge_dim=32,
-                            dropout=attention_dropout, root_weight=False)
+            TransformerConv(
+                hidden,
+                hidden // heads,
+                heads=heads,
+                edge_dim=32,
+                dropout=attention_dropout,
+                root_weight=False,
+            )
             for _ in range(num_layers)
         )
         self.norms = nn.ModuleList(nn.LayerNorm(hidden) for _ in self.layers)
         self.dropout = nn.Dropout(dropout)
         self.mix = nn.Linear(hidden * (num_layers + 1), hidden)
         self.gate = nn.Linear(hidden, 1)
-        self.readout = nn.Sequential(nn.Linear(2 * hidden, hidden), nn.LayerNorm(hidden),
-                                     nn.GELU(), nn.Dropout(readout_dropout))
+        self.readout = nn.Sequential(
+            nn.Linear(2 * hidden, hidden),
+            nn.LayerNorm(hidden),
+            nn.GELU(),
+            nn.Dropout(readout_dropout),
+        )
         self.binary = nn.Linear(hidden, 1)
         self.cwe = nn.Linear(hidden, num_cwes + 1)
 
@@ -64,7 +83,9 @@ class SemanticGraphDetector(nn.Module):
             levels.append(nodes)
         nodes = self.mix(torch.cat(levels, dim=-1))
         weights = softmax(self.gate(nodes), graph.batch)
-        pooled = torch.cat((global_add_pool(weights * nodes, graph.batch),
-                            global_max_pool(nodes, graph.batch)), dim=-1)
+        pooled = torch.cat(
+            (global_add_pool(weights * nodes, graph.batch), global_max_pool(nodes, graph.batch)),
+            dim=-1,
+        )
         representation = self.readout(pooled)
         return self.binary(representation).flatten(), self.cwe(representation)

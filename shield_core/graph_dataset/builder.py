@@ -210,11 +210,17 @@ def build_all(
             if status is not None:
                 status(f"{phase}: converting cached graphs")
             built = build_split(
-                path, language, split_config, cache, extractor,
-                cwe_vocab=vocab, limit=limit,
+                path,
+                language,
+                split_config,
+                cache,
+                extractor,
+                cwe_vocab=vocab,
+                limit=limit,
                 progress=(
                     (lambda checked, kept: progress(phase, checked, kept))
-                    if progress is not None else None
+                    if progress is not None
+                    else None
                 ),
             )
             if status is not None:
