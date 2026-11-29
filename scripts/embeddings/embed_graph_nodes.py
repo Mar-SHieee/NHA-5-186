@@ -58,7 +58,7 @@ def collect_texts(graph_dir, wanted, cached):
             if key not in cached and (wanted is None or key in wanted[sha]):
                 texts.setdefault(key, code)
     if wanted is not None:
-        missing = sum(len(hashes - texts.keys()) for hashes in wanted.values())
+        missing = sum(key not in texts for hashes in wanted.values() for key in hashes)
         if missing:
             raise ValueError(
                 f"{missing:,} required graph/node pairs could not be matched. "
