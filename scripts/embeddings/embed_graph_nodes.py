@@ -13,6 +13,19 @@ from shield_core.graph_dataset.schema import text_hash64
 SKIP_TEXTS = {"", "<empty>"}
 
 
+def _graph_node_texts(path):
+    with gzip.open(path, "rt", encoding="utf-8") as stream:
+        for _, _, code, *_ in json.load(stream)["nodes"]:
+            if code not in SKIP_TEXTS:
+                yield code
+
+
+def node_texts(graph_dir):
+    """Yield nonempty node texts from all graph files in deterministic path order."""
+    for path in sorted(Path(graph_dir).rglob("*.json.gz")):
+        yield from _graph_node_texts(path)
+
+
 def wanted_nodes(root, splits, cached, shard_index, shard_count):
     from shield_core.graph_dataset.dataset import ShieldGraphDataset
 
@@ -40,13 +53,10 @@ def collect_texts(graph_dir, wanted, cached):
         sha = path.name.removesuffix(".json.gz").split("_", 1)[0]
         if wanted is not None and sha not in wanted:
             continue
-        with gzip.open(path, "rt", encoding="utf-8") as stream:
-            for _, _, code, *_ in json.load(stream)["nodes"]:
-                if code in SKIP_TEXTS:
-                    continue
-                key = text_hash64(code)
-                if key not in cached and (wanted is None or key in wanted[sha]):
-                    texts.setdefault(key, code)
+        for code in _graph_node_texts(path):
+            key = text_hash64(code)
+            if key not in cached and (wanted is None or key in wanted[sha]):
+                texts.setdefault(key, code)
     if wanted is not None:
         missing = sum(len(hashes - texts.keys()) for hashes in wanted.values())
         if missing:
